@@ -518,7 +518,18 @@ jobs:
         run: |
           set -euo pipefail
           cd "$ROM_DIR"
-          wget -q "https://busybox.net/downloads/busybox-${BUSYBOX_VER}.tar.bz2"
+          # busybox.net 从 runner 上会挂起（wget exit 4 / 47 分钟零输出），
+          # 改从 buildroot 镜像拉；主源失败时依次回退
+          for url in \
+            "https://sources.buildroot.net/busybox/busybox-${BUSYBOX_VER}.tar.bz2" \
+            "https://busybox.net/downloads/busybox-${BUSYBOX_VER}.tar.bz2" ; do
+            echo "trying $url"
+            if wget -q --timeout=60 --tries=2 "$url"; then
+              echo "ok: $url"
+              break
+            fi
+          done
+          test -f "busybox-${BUSYBOX_VER}.tar.bz2"
           tar -xjf "busybox-${BUSYBOX_VER}.tar.bz2"
           cd "busybox-${BUSYBOX_VER}"
           make defconfig
